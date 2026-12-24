@@ -88,11 +88,12 @@
   # Move PlatformConfigurationMapLib form Silicon/QC/QCxxxx/Library to Device/<device>/Library/
   PlatformConfigurationMapLib|$(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/Library/PlatformConfigurationMapLib/PlatformConfigurationMapLib.inf
 
-  # The upstream Andromeda implementation mis-resolves SM8550 XBLCore.v2 TE.
-  SecProtocolFinderLib|$(PACKAGE_NAME)/Library/SecProtocolFinderLib/SecProtocolFinderLib.inf
-
 !include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/DXE.dsc.inc
 !include QcomPkg/QcomPkg.dsc.inc
 !include $(PACKAGE_NAME)/Device/$(TARGET_DEVICE)/PcdsFixedAtBuild.dsc.inc
 !include AndromedaPkg/Andromeda.dsc.inc
 !include AndromedaPkg/Frontpage.dsc.inc
+
+[LibraryClasses.common.SEC]
+  # The upstream Andromeda implementation mis-resolves SM8550 XBLCore.v2 TE.
+  SecProtocolFinderLib|$(PACKAGE_NAME)/Library/SecProtocolFinderLib/SecProtocolFinderLib.inf
