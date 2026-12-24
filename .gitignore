@@ -8,6 +8,8 @@
 *.img
 /logfs_out
 /reference_from_other_vendors/
+/.fuxi-analysis-tmp/
+/fuxi_ida_samples/
 # Generated build artifacts
 /output/
 /android_ota/build/

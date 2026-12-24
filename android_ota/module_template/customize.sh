@@ -66,7 +66,7 @@ ksud_kmi=auto
 update_manifest_url=https://raw.githubusercontent.com/WASDDestroy/post-abl-fastboot/main/update.json
 # Device identifier for multi-device update.json matching and built-in GPT hole presets (`auto` uses ro.product.device / ro.product.model).
 device_id=auto
-# LUN4 GPT holes: `auto` (built-in 3-hole presets on mojito/TB522FU, haotian/2410DPN6CC, and dada/24129PN74C, disabled elsewhere), `none`, `tb522`, `haotian`, `dada`, or `name:first_lba:num_lbas[:selinux_ctx],...`.
+# LUN4 GPT holes: `auto` (built-in presets on mojito/TB522FU, haotian/2410DPN6CC, dada/24129PN74C, and fuxi/2211133C; disabled elsewhere), `none`, `tb522`, `haotian`, `dada`, `fuxi`, or `name:first_lba:num_lbas[:selinux_ctx],...`.
 gpt_holes=auto
 EOF
 elif grep -q '^update_manifest_url=.*raw\.githubusercontent\.com/WASDDestroy/tb522fu-edk2-bootloader/' /data/adb/pabl_ota/config.conf 2>/dev/null; then

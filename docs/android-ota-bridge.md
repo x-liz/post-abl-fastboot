@@ -4,7 +4,7 @@
 
 本文档说明如何在保留 NO_AVB 分区布局、PABL-FB 引导程序及可用 `abl` / `xbl` 启动链部件的前提下，使联想官方增量与全量 A/B OTA 在 Android 15/17（ZUXOS）上正常完成块级 diff 与写入，并在切槽生效前自动完成 PABL-FB 无损迁移与启动链回填。由于 PABL-FB 已将 KeyMint OEM RoT 与 FRS 上下文与原厂 `AVB2` 完全对齐，即便某次 OTA 意外覆盖或清除了 PABL-FB，在同系统版本/补丁级别的目标槽位还原原厂引导镜像与 GPT4 后仍可正常解密 `/data` 而不丢失用户数据；本桥接模块主要承担 OTA 流程留存与免手动回刷的增强职责，而非数据存亡的单一风险点。
 
-## 背景与可配置 LUN4 洞分区表（默认仅针对已建档三洞机型启用）
+## 背景与可配置 LUN4 洞分区表（默认仅针对已建档机型启用）
 
 早期 TB522FU 方案为进入 `NO_AVB` 需要按当前活动槽位切换两套 LUN4 分区表（分别保留非活动槽的 `pvmfw`）。实测表明，TB522FU 原厂 ABL 仅检查当前活动槽位的 `pvmfw_<active>`；当在 LUN4 GPT（参见仓库预置的 `partition_table/Both_GPT_main4_A.bin`、`partition_table/Both_GPT_main4_B.bin`，或使用 `scripts/gpt_tool.py` 基于本机原厂备份现场生成）中同时移除 `vbmeta_a`（`idx 14`，LBA `137946..137961`）、`pvmfw_a`（`idx 29`，LBA `217754..218009`）与 `pvmfw_b`（`idx 62`，LBA `428308..428563`）且保持 `bak_lba=1048575`、`last_lba=1048570` 时，A/B 双槽均可直接稳定启动，且具备以下优势：
 
@@ -13,12 +13,13 @@
 
 从多设备重构后，上述三洞参数不再无条件全局硬编码，而是由 `/data/adb/pabl_ota/config.conf` 中的 `device_id` 与 `gpt_holes`（默认 `auto`）控制：
 
-- 当 `gpt_holes=auto` 时，`pabld` 会按内置预设为已建档的三洞 NO_AVB 机型自动启用对应 LUN4 影子洞：
+- 当 `gpt_holes=auto` 时，`pabld` 会按内置预设为已建档 NO_AVB 机型自动启用对应 LUN4 影子洞：
   - `tb522`（`mojito` / `TB522FU` / `lenovo-tb522`）：`vbmeta_a`（LBA `137946..137961`）、`pvmfw_a`（LBA `217754..218009`）、`pvmfw_b`（LBA `428308..428563`）。
   - `haotian`（`Xiaomi 15 Pro` / `haotian` / `2410DPN6CC` / `xiaomi-haotian`）：`vbmeta_a`（LBA `164998..165029`）、`pvmfw_a`（LBA `244822..245077`）、`pvmfw_b`（LBA `482444..482699`）。
   - `dada`（`Xiaomi 15` / `dada` / `24129PN74C` / `24129PN74G` / `24129PN74I` / `xiaomi-dada`）：`vbmeta_a`（LBA `164998..165029`）、`pvmfw_a`（LBA `244822..245077`）、`pvmfw_b`（LBA `482444..482699`）。
+  - `fuxi`（`Xiaomi 13` / `fuxi` / `2211133C` / `xiaomi-fuxi`）：单洞 `vbmeta_a`（LBA `198374..198405`）。该 Android 13 固件没有 `pvmfw_a` / `pvmfw_b`，因此不能套用其他机型的三洞参数。
   - 其他未建档机型在 `gpt_holes=auto` 下自动设为空洞表（`gpt_holes=0`），跳过 LUN4 整盘校验与洞 loop 创建。
-- 也支持显式指定 `gpt_holes=tb522`、`gpt_holes=haotian`、`gpt_holes=dada`、自定义 `gpt_holes=name:first_lba:num_lbas[:selinux_ctx],...` 或 `gpt_holes=none`；语法校验失败时守护进程保持 fail-closed，禁止放行 `MIGRATE`。
+- 也支持显式指定 `gpt_holes=tb522`、`gpt_holes=haotian`、`gpt_holes=dada`、`gpt_holes=fuxi`、自定义 `gpt_holes=name:first_lba:num_lbas[:selinux_ctx],...` 或 `gpt_holes=none`；语法校验失败时守护进程保持 fail-closed，禁止放行 `MIGRATE`。
 - 平台 `by-name` 路径亦不再假定 `1d84000.ufshc`，而是运行时优先解析 `/dev/block/bootdevice/by-name` 及 `/dev/block/platform/soc/*.ufshc/by-name`。
 - 若设备无需钉住无校验启动链分区，支持配置 `pinned_partitions=none`，此时跳过 `pinned/` 与 `stock/slot_*/abl,xbl` 的基线检查及写回。
 
@@ -48,7 +49,7 @@ OTA 开始解析 manifest、读写分区之前，`libpabl_ue_hook.so` 会同步�
 `update_engine` 完成全部目标分区写入与 SHA-256 校验后，在发布“已更新，需要重启”状态前会调用 AIDL 接口 `BpBootControl::setActiveBootSlot(target_slot)`。`libpabl_ue_hook.so` 同步拦截该调用并向 `pabld` 发起 `MIGRATE <target_slot>`：
 
 1. 预检 `/data/adb/pabl_ota/pinned/` 下全部固定启动链镜像（`abl.img`、`xbl.img`）的完整性、`.sha256` 校验与目标分区尺寸匹配性，并调度 `ota_pre_migrate` 同步门禁插件（由内置 `ksud_init_boot` 插件执行 `ksud` 路径与 KMI 预检）。
-2. 检查 3 个 GPT 洞的实时内容；若内容被本次 OTA 修改，则重新按锚点分区解析并校验 LUN4 整盘设备（且要求与启动时一致）后写回对应 LBA 并回读校验 SHA-256。
+2. 检查每个已配置 GPT 洞的实时内容；若内容被本次 OTA 修改，则重新按锚点分区解析并校验 LUN4 整盘设备（且要求与启动时一致）后写回对应 LBA 并回读校验 SHA-256。
 3. 从新写入的目标分区原子备份纯净原厂 `abl_<target>`、`xbl_<target>` 到 `/data/adb/pabl_ota/stock/slot_<target>/`（连同 `.sha256`），供下一次增量 OTA diff 使用。
 4. 将新槽原厂 `boot_<target>` 暂存后校验其 1032 字节 OEM AVB 公钥与当前活动槽一致（防止不同签名密钥导致 `/data` FBE 解密失败），连同当前活动槽（或 `pinned/pabl_fb.img`）的 PABL-FB 前端封装为无损 `TrailingBoot` 格式写回 `boot_<target>`，并完成 CRC32 与重建 SHA-256 双重回读验证。
 5. 动态解析 `readlink -f /dev/block/by-name/<part>_<target>`（自动清理并恢复 `force_ro` 与 `BLKROSET` 只读标志），回填 `/data/adb/pabl_ota/pinned/` 中经验证可用的镜像（如 `abl.img`、`xbl.img` 以及用户自选的 `recovery.img`，小于分区尺寸时末尾补零并校验全盘写回），写后回读校验 SHA-256。

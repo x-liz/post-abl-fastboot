@@ -1,0 +1,157 @@
+{
+  "soc": "sm8550",
+  "silicon": "Sm8550",
+  "device": "xiaomi-fuxi",
+  "product_tag": "FUXI",
+  "aliases": [
+    "fuxi",
+    "2211133C",
+    "Xiaomi 13",
+    "xiaomi-fuxi"
+  ],
+  "package": "KailuaPkg",
+  "platform_build_script": "Platforms/KailuaPkg/PlatformBuildNoSb.py",
+  "fd_filename": "SM8550_EFI.fd",
+  "silicon_seed_from": "",
+  "extra_submodules": [
+    "Platforms/SurfaceDuoACPI"
+  ],
+  "bootshim": {
+    "mode": "default",
+    "uefi_base": "0xC7CC0000",
+    "uefi_size": "0x00400000",
+    "custom_src": null
+  },
+  "bootimg": {
+    "header_version": 4,
+    "pagesize": 4096,
+    "os_version": "13.0.0",
+    "os_patch_level": "2023-08-01",
+    "payload_mode": "postbuild_bootpayload",
+    "append_dtb": null,
+    "output_image_name": "uefi_fuxi_nosb_v4.img",
+    "intermediate_fd_name": "SM8550_EFI_FUXI_NOSB.fd",
+    "intermediate_dtb": {
+      "src": "Platforms/KailuaPkg/Device/xiaomi-fuxi/DeviceTreeBlob/Linux/linux-fuxi.dtb",
+      "dst": "fuxi_sm8550.dtb"
+    }
+  },
+  "oem_profile": {
+    "library": "xiaomi",
+    "has_oemowninfo": false,
+    "has_rpmb_region": false,
+    "has_boardid_dxe": false,
+    "has_bl_unlock_sn": false,
+    "wifi_only_no_imei": false,
+    "has_xiaomi_miproduct_noavb_patch": true,
+    "fastboot_hotkey": "vol_up_down",
+    "boot_hw_wdog_guard": false,
+    "supports_no_avb": true,
+    "has_dataext": false
+  },
+  "verify": {
+    "expected_resolution": [
+      1080,
+      2400
+    ],
+    "smbios_tokens": [
+      "Xiaomi",
+      "Xiaomi 13",
+      "fuxi"
+    ],
+    "abl_product": "fuxi",
+    "banner_model": "Xiaomi 13",
+    "local_extracted_dir": null,
+    "omitted_dxe_guids": [
+      "7942a7eb-b7d5-4e2e-b908-831e4de55b58",
+      "4138022f-06c7-4f79-9c94-7e33b511a4e7",
+      "1c04f529-0612-4319-9315-b2e75c16810a",
+      "d8f91ddc-87c8-42a2-963e-8dd24a9f1fb5",
+      "8af09f13-44c5-96ec-1437-dd899cb5ee5d",
+      "5a50aa81-c3ae-4608-a0e3-41a2e69baf94",
+      "eee9c2b1-16ca-4f34-87ea-2e6d1e160cc4",
+      "ea888df7-d431-44af-844c-7b29390f2758",
+      "2b0ecdce-01ae-446e-9ffd-c4217de0340f",
+      "fd975fb5-92c3-40b3-b05c-9c434326ab64",
+      "068aae46-bdc6-4073-85d5-31c5eef19a15",
+      "3cef354a-3b7a-4519-ad70-72a134698311",
+      "2d2e62cf-9ecf-43b7-8219-94e7fc713dfe"
+    ],
+    "required_dxe_guids": {
+      "FontDxe": "ed15ffd5-bc96-4107-9118-95366600188e",
+      "PmicDxe": "5776232e-082d-4b75-9a0e-fe1d13f7a5d9",
+      "QcomChargerDxeLA": "4bce7f36-428e-4393-99e3-7e0844404dba",
+      "ProjectInfoDxe": "0a8d6360-7ef3-11ea-b20f-b3a524584400",
+      "ScmDxeLA_Kailua": "16e48f1f-7944-4baa-bca5-2d0cb788a904"
+    },
+    "required_raw_files": [
+      "BDS_Menu.cfg",
+      "Panel_M3_38_0c_0a_dsc_cmd.xml",
+      "QcomChargerCfg.cfg",
+      "SecParti.cfg"
+    ],
+    "apriori_order": [
+      ["I2CDxe", "04de8591-d2b3-4077-bbbe-b12070094eb6"],
+      ["SPMIDxe", "2a7b4bef-80cd-49e1-b473-374ba4d673fc"],
+      ["PmicDxe", "5776232e-082d-4b75-9a0e-fe1d13f7a5d9"],
+      ["UsbPwrCtrlDxe", "11faed4c-b21f-4d88-8e48-c4c28a1e50df"],
+      ["QcomChargerDxeLA", "4bce7f36-428e-4393-99e3-7e0844404dba"],
+      ["ChargerExDxe", "2e3042f3-2bb9-463f-8866-56d75b7c4ab0"],
+      ["UsbfnDwc3Dxe", "94f8a6a7-dc34-4101-88c1-99179cceae83"]
+    ],
+    "dxe_binary_patches": {
+      "ClockDxe": [
+        ["0x0C52C", "1f2003d5"]
+      ],
+      "SPMIDxe": [
+        ["0x02F28", "00008052c0035fd6"]
+      ],
+      "QcomWDogDxe": [
+        ["0x02378", "00008052c0035fd6"]
+      ],
+      "UFSDxe": [
+        ["0x094F4", "210080d225050094"],
+        ["0x09DB0", "00008052c0035fd6"]
+      ],
+      "UsbConfigDxe": [
+        ["0x017A4", "21008052"],
+        ["0x03F64", "960000141f2003d5"],
+        ["0x0536C", "0d0000141f2003d5"]
+      ],
+      "PmicDxe": [
+        ["0x12514", "00008052c0035fd6"],
+        ["0x03FFC", "1f2003d5"],
+        ["0x04004", "1f2003d5"]
+      ],
+      "QcomChargerDxe": [
+        ["0x0CE28", "e0031faa"],
+        ["0x0CE30", "22038052"]
+      ],
+      "ButtonsDxe": [
+        ["0x03B80", "a8018052ecffff17"]
+      ]
+    },
+    "memory_map_checks": [
+      {"name": "Global SYNC", "addr": "0x82600000", "length": "0x00100000"},
+      {"name": "FD Reserved I", "addr": "0xA7000000", "length": "0x00400000"},
+      {"name": "UEFI Stack", "addr": "0xA760D000", "length": "0x00040000"},
+      {"name": "Display Reserved", "addr": "0xB8000000", "length": "0x02B00000"},
+      {"name": "DXE Heap", "addr": "0xBAB00000", "length": "0x0D1C0000"},
+      {"name": "UEFI FD", "addr": "0xC7CC0000", "length": "0x00400000"},
+      {"name": "Kernel Log", "addr": "0xC84C0000", "length": "0x00200000"},
+      {"name": "MPSS DSM", "addr": "0xD4D00000", "length": "0x03300000"},
+      {"name": "TZApps Reserved", "addr": "0xD8800000", "length": "0x08A00000"},
+      {"name": "HW Fence Shmem", "addr": "0xE6440000", "length": "0x00279000"},
+      {"name": "RSRV3", "addr": "0xEEB00000", "length": "0x04B00000"}
+    ],
+    "sec_finder_token": "KailuaSecFinder",
+    "dload_cookie_addr": "0x01FD9000",
+    "check_bds_linuxloader_only": true,
+    "check_sec_finder_unit": false,
+    "check_gpt4_templates": false
+  },
+  "release": {
+    "include_gpt_tool": false,
+    "generate_update_json": true
+  }
+}

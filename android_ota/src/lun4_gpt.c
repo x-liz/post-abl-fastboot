@@ -33,6 +33,12 @@ static const pabl_gpt_hole_def_t DADA_GPT_HOLES[] = {
 };
 #define DADA_GPT_HOLE_COUNT (sizeof(DADA_GPT_HOLES) / sizeof(DADA_GPT_HOLES[0]))
 
+/* Xiaomi 13 (fuxi, MIUI 14 / Android 13) has vbmeta_a but no pvmfw partitions. */
+static const pabl_gpt_hole_def_t FUXI_GPT_HOLES[] = {
+    { "vbmeta_a", 198374ULL, 32ULL, SELINUX_CTX_VENDOR_AB_BLK, 0 },
+};
+#define FUXI_GPT_HOLE_COUNT (sizeof(FUXI_GPT_HOLES) / sizeof(FUXI_GPT_HOLES[0]))
+
 static uint32_t read_le32(const uint8_t *p)
 {
     return ((uint32_t)p[0]) |
@@ -111,6 +117,15 @@ static int is_dada_alias(const char *device_key)
             strcasecmp(device_key, "sm8750/xiaomi-dada") == 0);
 }
 
+static int is_fuxi_alias(const char *device_key)
+{
+    if (!device_key || !device_key[0]) return 0;
+    return (strcasecmp(device_key, "fuxi") == 0 ||
+            strcasecmp(device_key, "2211133C") == 0 ||
+            strcasecmp(device_key, "xiaomi-fuxi") == 0 ||
+            strcasecmp(device_key, "sm8550/xiaomi-fuxi") == 0);
+}
+
 static int lookup_builtin_preset(const char *device_key,
                                  const pabl_gpt_hole_def_t **out_src,
                                  size_t *out_src_count)
@@ -128,6 +143,11 @@ static int lookup_builtin_preset(const char *device_key,
     if (is_dada_alias(device_key)) {
         *out_src = DADA_GPT_HOLES;
         *out_src_count = DADA_GPT_HOLE_COUNT;
+        return 1;
+    }
+    if (is_fuxi_alias(device_key)) {
+        *out_src = FUXI_GPT_HOLES;
+        *out_src_count = FUXI_GPT_HOLE_COUNT;
         return 1;
     }
     return 0;

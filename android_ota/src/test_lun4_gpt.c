@@ -188,6 +188,12 @@ int main(void)
     CHECK(pabl_builtin_gpt_holes_for_device("24129PN74I", holes, PABL_MAX_GPT_HOLES) == 3U);
     CHECK(pabl_builtin_gpt_holes_for_device("xiaomi-dada", holes, PABL_MAX_GPT_HOLES) == 3U);
     CHECK(pabl_builtin_gpt_holes_for_device("sm8750/xiaomi-dada", holes, PABL_MAX_GPT_HOLES) == 3U);
+    CHECK(pabl_builtin_gpt_holes_for_device("fuxi", holes, PABL_MAX_GPT_HOLES) == 1U);
+    CHECK(strcmp(holes[0].name, "vbmeta_a") == 0 && holes[0].first_lba == 198374ULL && holes[0].num_lbas == 32ULL);
+    CHECK(strcmp(holes[0].selinux_ctx, SELINUX_CTX_VENDOR_AB_BLK) == 0 && holes[0].slot_hint == 0);
+    CHECK(pabl_builtin_gpt_holes_for_device("2211133C", holes, PABL_MAX_GPT_HOLES) == 1U);
+    CHECK(pabl_builtin_gpt_holes_for_device("xiaomi-fuxi", holes, PABL_MAX_GPT_HOLES) == 1U);
+    CHECK(pabl_builtin_gpt_holes_for_device("sm8550/xiaomi-fuxi", holes, PABL_MAX_GPT_HOLES) == 1U);
     CHECK(pabl_builtin_gpt_holes_for_device("nx789s", holes, PABL_MAX_GPT_HOLES) == 0U);
     CHECK(pabl_builtin_gpt_holes_for_device("oneplus13", holes, PABL_MAX_GPT_HOLES) == 0U);
     CHECK(pabl_builtin_gpt_holes_for_device("tb710fu", holes, PABL_MAX_GPT_HOLES) == 0U);
@@ -207,6 +213,9 @@ int main(void)
     CHECK(strcmp(holes[0].name, "vbmeta_a") == 0 && holes[0].first_lba == 164998ULL && holes[0].num_lbas == 32ULL);
     CHECK(strcmp(holes[1].name, "pvmfw_a") == 0 && holes[1].first_lba == 244822ULL && holes[1].num_lbas == 256ULL);
     CHECK(strcmp(holes[2].name, "pvmfw_b") == 0 && holes[2].first_lba == 482444ULL && holes[2].num_lbas == 256ULL);
+    CHECK(pabl_parse_gpt_holes_spec("fuxi", holes, PABL_MAX_GPT_HOLES, &hcnt, err, sizeof(err)) == 0);
+    CHECK(hcnt == 1U);
+    CHECK(strcmp(holes[0].name, "vbmeta_a") == 0 && holes[0].first_lba == 198374ULL && holes[0].num_lbas == 32ULL);
     CHECK(pabl_parse_gpt_holes_spec("dada", holes, PABL_MAX_GPT_HOLES, &hcnt, err, sizeof(err)) == 0);
     CHECK(hcnt == 3U);
     CHECK(strcmp(holes[0].name, "vbmeta_a") == 0 && holes[0].first_lba == 164998ULL && holes[0].num_lbas == 32ULL);

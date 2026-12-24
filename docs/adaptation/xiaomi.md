@@ -2,13 +2,49 @@
 
 [返回 README](../../README.md) | [平台适配与底层补丁](../platform-adaptation.md) | [新设备适配完整指南](new-device-guide.md)
 
-本文档汇总高通平台小米设备的 PABL-FB 适配要点，以及已建档机型 Xiaomi 15 Pro（`sm8750/xiaomi-haotian`）、Xiaomi 15（`sm8750/xiaomi-dada`）与 Xiaomi 12S（`sm8475/xiaomi-mayfly`）的硬件规格、内存窗口、Post-ABL DXE 兼容性补丁细节、OTA 映射与验证清单。
+本文档汇总高通平台小米设备的 PABL-FB 适配要点，以及已建档机型 Xiaomi 15 Pro（`sm8750/xiaomi-haotian`）、Xiaomi 15（`sm8750/xiaomi-dada`）、Xiaomi 13（`sm8550/xiaomi-fuxi`）与 Xiaomi 12S（`sm8475/xiaomi-mayfly`）的硬件规格、内存窗口、Post-ABL DXE 兼容性补丁细节、OTA 映射与验证清单。
 
 ## 已建档机型
 
 - `sm8750/xiaomi-haotian`（Xiaomi 15 Pro / `haotian` / 内部代号 `O2`，SM8750 / `PakalaPkg`）：基于 HyperOS `OS3.0.3.0.WOBCNXM`（Android 16）提取固件构建并在 HyperOS 4（`OS4.0.5.0.XOBCN`）真机上完成实测验证。已通过 PABL-FB 启动、NO_AVB 内核引导（集成 `OemPlatformLibXiaomi` 厂商扩展）、FBE 用户数据解密，以及在保留用户数据的前提下自由切换有 PABL 与无 PABL 状态。具备 `1440x3200` LTPO CMD 模式屏幕适配、`HWFence Shmem` 内存隔离、8 个 Post-ABL DXE 二进制补丁（含 `EXFG` 只读 I2C 外置电量计支持）与 BootImg v4 输出。
 - `sm8750/xiaomi-dada`（Xiaomi 15 / `dada` / 内部代号 `O3`，SM8750 / `PakalaPkg`）：基于 HyperOS 4 `OS4.0.5.0.XOCCNXM`（Android 17）提取固件构建并通过编译与静态校验（待实机验证）。具备 `1200x2670` LTPO CMD 模式屏幕适配（`Panel_O3_*` 与 `sprconfig_o3_*`）、`HWFence Shmem` 内存隔离、针对 `OS4.0.5.0.XOCCNXM` 驱动重新定位的 8 个 Post-ABL DXE 补丁、`OemPlatformLibXiaomi`、`android_ota` `dada` 三洞预设与 BootImg v4 输出。
+- `sm8550/xiaomi-fuxi`（Xiaomi 13 / `fuxi` / `M3` / `2211133C`，SM8550 / `KailuaPkg`）：基于当前手机匹配的 `V14.0.32.0.TMCCNXM`（Android 13）固件与只读分区转储完成静态建档，尚未获准构建或真机验证。已整理 98 个原厂 PE、fuxi 专属 RawFiles、Kalama v2 DTB、8 GB 内存窗口与 8 个 Post-ABL DXE 补丁，并加入 `android_ota` 单洞 `vbmeta_a` 预设。
 - `sm8475/xiaomi-mayfly`（Xiaomi 12S / `mayfly` / 内部代号 `L3S`，SM8475 / Cape / `WaipioPkg`）：基于 `FACTORY-MAYFLY-22.06.22_12.0` 工厂固件提取构建并在 HyperOS `OS3.0.3.0.VLTCNXM` 真机上完成全功能实测验证（PABL-FB 菜单引导、Super 健康检查、PM8350B QBG 实时电池电压显示、非 NO_AVB RPMB 隐藏与拦截、以及 AVB2 透传尾随引导进入 Android 均已确认正常工作）。本机是项目首台非 NO_AVB 机型的参考实现（`PcdPablNoAvbSupported = FALSE`，通过补丁跳过 Post-ABL 下的 TZ/TA 加载并彻底关掉 RPMB 读写与信息展示），且无 `DATAEXT`、`init_boot`、`pvmfw`、`system_dlkm` 分区，用于引导无 AVB 签名的宽容内核及 DSU 测试。具备 `1080x2400` AMOLED CMD 模式屏幕适配、原生 `FontDxe`、可配置 `PcdPablSuperRequiredPartitions` 健康检查、无 `EXFG` / 免 `ProjectInfoDxe` 的原生只读 SPMI QBG 电量采样、8 个 Post-ABL DXE 二进制补丁与 BootImg v4 输出。
+
+## Xiaomi 13（`sm8550/xiaomi-fuxi` / `M3`）专项说明
+
+| 项目 | Xiaomi 13（`fuxi` / `M3`） |
+| --- | --- |
+| 机型 / 零售型号 | `fuxi` / `2211133C`（CN） |
+| 固件基线 | `V14.0.32.0.TMCCNXM`（Android 13，安全补丁 `2023-08-01`） |
+| SoC / 平台包 | Qualcomm SM8550（`kalama`）/ `KailuaPkg` |
+| 运行内存 | 8 GB，`PcdSystemMemorySize = 0x200000000` |
+| 显示面板 | `1080x2400` AMOLED CMD，原厂 `Panel_M3_38_0c_0a_dsc_cmd.xml` |
+| 当前槽位 / 分区表 | A/B，当前 `_a`；LUN4 GPT 共 77 个分区，无 `pvmfw_a` / `pvmfw_b` |
+| BootImg 与输出 | BootImg v4（`pagesize=4096`），`uefi_fuxi_nosb_v4.img` |
+
+`/sys/devices/soc0/soc_id` 为 `519`（`0x207`）、revision 为 `2.0`，因此设备 DTB 选用 `vendor_boot.img` 中的 Kalama v2 FDT，落在 `DeviceTreeBlob/Linux/linux-fuxi.dtb`。有效的平台配置取自手机只读拉取的 `xbl_config_a`（其中 8342 字节 `uefiplat.cfg`），不采用 `uefi.elf` 内较旧的 8217 字节副本；Post-ABL 配置关闭多线程、显示线程、显示 ImageFV、多核 FV 解压与零售 `logfs` 同步。
+
+PABL 将活动 `UEFI FD` 放在原厂 DXE 堆结束后的 `0xC7CC0000..0xC80BFFFF`，随后保留 `0xC80C0000..0xC84BFFFF`，并把 `0xC84C0000..0xC86BFFFF` 划为 `Kernel Log`。内存表在 `0xD4D00000` 之前停止普通 RAM 分区，按 DTB 单独保护 `MPSS DSM`、`TZ/QTEE`、`TZApps` 与 `HW Fence Shmem`，避免覆盖高地址共享区。
+
+`xiaomi-fuxi` 以 `xiaomi-socrates` 的 INF/DEPEX 结构为骨架，但 PE、DEPEX、RawFiles 和配置均来自 fuxi 原厂镜像。`ScmDxeLA_Kailua` 替换 `ScmDxeCompat`；`GlinkDxe`、`DisplayDxe` 与会加载 `featenabler` TA 的 `FeatureEnablerDxe` 不进入 FV。以下补丁均基于 fuxi 原厂 PE，并在写入前检查过不覆盖 `.reloc` 重定位项：
+
+设备档案绑定 `OemPlatformLibXiaomi.inf` 以复用小米快捷键与厂商启动逻辑。库内 HyperOS 4 的 `InjectMiProductMountEntries` 改写路径会在运行时先匹配特征字符串；已检查当前 MIUI 14 的 `init_boot` ramdisk 不含该标记，因此该改写不会生效。
+
+fuxi 原厂 FV 没有独立 DSDT；当前构建沿用 Kailua 上游的通用 DSDT 占位文件，ACPI 表尚未作为当前手机的硬件验证项。
+
+- `ClockDxe.efi`：`@0x0C52C -> 1f2003d5`，跳过 Post-ABL 时钟依赖关闭路径。
+- `SPMIDxe.efi`：`@0x02F28 -> 00008052c0035fd6`。
+- `QcomWDogDxe.efi`：`@0x02378 -> 00008052c0035fd6`。
+- `UFSDxe.efi`：`@0x094F4 -> 210080d225050094`、`@0x09DB0 -> 00008052c0035fd6`。
+- `UsbConfigDxe.efi`：`@0x017A4 -> 21008052`、`@0x03F64 -> 960000141f2003d5`、`@0x0536C -> 0d0000141f2003d5`。
+- `PmicDxeLa.efi`：`@0x12514 -> 00008052c0035fd6`、`@0x03FFC -> 1f2003d5`、`@0x04004 -> 1f2003d5`。
+- `QcomChargerDxeLA.efi`：`@0x0CE28 -> e0031faa`、`@0x0CE30 -> 22038052`，跳过 `BATT_THERM` ADC 查询并固定返回 `25` °C。
+- `ButtonsDxe.efi`：`@0x03B80 -> a8018052ecffff17`，保留音量加与音量减组合进入 PABL-FB 的快捷键行为。
+
+> **`QcomChargerDxeLA` 固定温度补丁会使 Post-ABL UEFI / Fastboot 阶段失去真实电池温度感知；严禁在高温、低温、散热不良或无人看管时长时间停留或充电。**
+
+`android_ota` 为 fuxi 登记单洞预设：`vbmeta_a`（LBA `198374..198405`，32 扇区）。该固件没有 `pvmfw` 分区，不能复用其他小米机型的三洞 LBA。
 
 ## 硬件与固件基线对比
 
