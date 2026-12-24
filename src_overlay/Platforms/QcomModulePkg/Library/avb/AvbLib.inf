@@ -109,6 +109,8 @@
 	gQcomTokenSpaceGuid.EnableMdtpSupport
 	gQcomTokenSpaceGuid.AllowEio
 	gQcomTokenSpaceGuid.PcdPablNoAvbSupported
+	gQcomTokenSpaceGuid.PcdPablNoAvbFallbackOsVersion
+	gQcomTokenSpaceGuid.PcdPablNoAvbFallbackSecurityPatch
 
 [Depex]
 	TRUE

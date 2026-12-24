@@ -203,3 +203,5 @@
   gQcomTokenSpaceGuid.PcdPablNoAvbSupported|TRUE|BOOLEAN|0x00015015
   gQcomTokenSpaceGuid.PcdPablSuperRequiredPartitions|"odm,product,system,system_ext,system_dlkm,vendor,vendor_dlkm"|VOID*|0x00015016
   gQcomTokenSpaceGuid.PcdPablDeclinedRestoreTargets|"raw_boot,abl,xbl,partition:4"|VOID*|0x00015017
+  gQcomTokenSpaceGuid.PcdPablNoAvbFallbackOsVersion|0x0003C000|UINT32|0x00015018
+  gQcomTokenSpaceGuid.PcdPablNoAvbFallbackSecurityPatch|0x00002996|UINT32|0x00015019

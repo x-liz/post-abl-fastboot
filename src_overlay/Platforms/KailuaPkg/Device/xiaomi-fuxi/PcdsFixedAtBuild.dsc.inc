@@ -1,6 +1,10 @@
 [PcdsFixedAtBuild.common]
   gArmTokenSpaceGuid.PcdSystemMemorySize|0x200000000        # 8GB baseline (RamPartitionDxe probes full RAM)
 
+  # NO_AVB KeyMint fallback matches fuxi V14.0.32.0.TMCCNXM (Android 13, 2023-08-01).
+  gQcomTokenSpaceGuid.PcdPablNoAvbFallbackOsVersion|0x00034000
+  gQcomTokenSpaceGuid.PcdPablNoAvbFallbackSecurityPatch|0x00000978
+
   # Xiaomi 13 (M3 / fuxi) 1080x2400 AMOLED CMD-mode
   gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferWidth|1080
   gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferHeight|2400

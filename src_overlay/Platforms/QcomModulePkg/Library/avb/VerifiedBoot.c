@@ -819,8 +819,6 @@ STATIC UINT8 mNoAvbVbhDigest[AVB_SHA256_DIGEST_SIZE];
 STATIC UINT32 mNoAvbVbmetaSize = 0;
 STATIC BOOLEAN mNoAvbVbhValid = FALSE;
 
-#define NO_AVB_OEM_DEFAULT_OS_VER   (15U << 14)
-#define NO_AVB_OEM_DEFAULT_SPL      ((5U << 11) | ((2025U - 2000U) << 4) | 6U)
 #define NO_AVB_VBMETA_READ_SIZE     (64U * 1024U)
 #define NO_AVB_TAIL_READ_SIZE       (64U * 1024U)
 
@@ -1393,10 +1391,10 @@ SelectNoAvbOsVerAndSpl (
       }
     }
     if (OsVer == 0) {
-      OsVer = NO_AVB_OEM_DEFAULT_OS_VER;
+      OsVer = FixedPcdGet32 (PcdPablNoAvbFallbackOsVersion);
     }
     if (Spl == 0) {
-      Spl = NO_AVB_OEM_DEFAULT_SPL;
+      Spl = FixedPcdGet32 (PcdPablNoAvbFallbackSecurityPatch);
     }
   }
 
