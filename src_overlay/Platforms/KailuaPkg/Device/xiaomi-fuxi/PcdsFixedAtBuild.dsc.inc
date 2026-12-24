@@ -22,10 +22,6 @@
 
   gAndromedaPkgTokenSpaceGuid.PcdABLProduct|"fuxi"
 
-  # Temporary bring-up visibility for the early PrePi failure.
-  gAndromedaPkgTokenSpaceGuid.PcdPablEarlyVerboseScreenLog|TRUE
-  gAndromedaPkgTokenSpaceGuid.PcdPablEarlyTraceFrameBufferBase|0xB8000000
-
 [PcdsDynamicDefault.common]
   gEfiMdeModulePkgTokenSpaceGuid.PcdVideoHorizontalResolution|1080
   gEfiMdeModulePkgTokenSpaceGuid.PcdVideoVerticalResolution|2400
