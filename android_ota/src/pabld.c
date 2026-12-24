@@ -9277,6 +9277,8 @@ static int cmd_plugins(int argc, char **argv)
                 return 1;
             }
         }
+        setvbuf(stdout, NULL, _IOLBF, 0);
+        setvbuf(stderr, NULL, _IOLBF, 0);
         load_config();
         int slot = detect_active_slot();
         if (slot < 0) slot = 0;
@@ -9292,17 +9294,21 @@ static int cmd_plugins(int argc, char **argv)
             return 1;
         }
         if (!no_reload) {
+            printf("- Reloading plugin registry...\n");
+            fflush(stdout);
             char reply[256] = {0};
             if (send_daemon_reload(reply, sizeof(reply)) == 0) {
                 printf("OK: installed plugin '%s' (%s, %d files%s) (%s)\n",
                        ires.plugin_id, ires.version, ires.files_extracted,
                        ires.had_customize ? ", customize.sh ok" : "", reply);
+                fflush(stdout);
                 return 0;
             }
         }
         printf("OK: installed plugin '%s' (%s, %d files%s)\n",
                ires.plugin_id, ires.version, ires.files_extracted,
                ires.had_customize ? ", customize.sh ok" : "");
+        fflush(stdout);
         return 0;
     }
 

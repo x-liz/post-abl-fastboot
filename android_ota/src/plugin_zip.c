@@ -469,6 +469,8 @@ static int run_plugin_customize(const pabl_plugin_paths_t *paths,
     int rfl = fcntl(out_pipe[0], F_GETFL, 0);
     if (rfl >= 0) (void)fcntl(out_pipe[0], F_SETFL, rfl | O_NONBLOCK);
 
+    fflush(stdout);
+    fflush(stderr);
     pid_t pid = fork();
     if (pid < 0) {
         int e = errno;
@@ -548,6 +550,7 @@ static int run_plugin_customize(const pabl_plugin_paths_t *paths,
     int pipe_open = 1;
     int status = 0;
     int timed_out = 0;
+    int need_trailing_nl = 0;
     char last_line[220] = {0};
     char line_acc[512];
     size_t acc_len = 0;
@@ -581,6 +584,7 @@ static int run_plugin_customize(const pabl_plugin_paths_t *paths,
                     if (nr > 0) {
                         (void)fwrite(rbuf, 1, (size_t)nr, stdout);
                         fflush(stdout);
+                        need_trailing_nl = (rbuf[nr - 1] != '\n') ? 1 : 0;
                         for (ssize_t i = 0; i < nr; i++) {
                             if (rbuf[i] == '\n') {
                                 line_acc[acc_len] = '\0';
@@ -616,6 +620,10 @@ static int run_plugin_customize(const pabl_plugin_paths_t *paths,
         }
     }
 
+    if (need_trailing_nl) {
+        putchar('\n');
+        fflush(stdout);
+    }
     if (acc_len > 0) {
         line_acc[acc_len] = '\0';
         char *t = pz_trim_ws(line_acc);
@@ -689,6 +697,8 @@ int pabl_plugin_install_zip(const pabl_plugin_paths_t *paths,
     }
 
     size_t zip_sz = (size_t)zst.st_size;
+    printf("- Reading plugin archive (%llu bytes)...\n", (unsigned long long)zst.st_size);
+    fflush(stdout);
     uint8_t *zip_buf = (uint8_t *)malloc(zip_sz);
     if (!zip_buf) {
         close(zfd);
@@ -845,6 +855,7 @@ int pabl_plugin_install_zip(const pabl_plugin_paths_t *paths,
 
     printf("- Verified %s (id=%s, version=%s)\n",
            PABL_PLUGIN_PROP_FILENAME, prop.id, prop.version[0] ? prop.version : "0.0.0");
+    printf("- Decompressing module (%zu entries)...\n", ent_cnt);
     fflush(stdout);
 
     /* Extract all files into a clean temporary staging dir */
@@ -999,6 +1010,8 @@ int pabl_plugin_install_zip(const pabl_plugin_paths_t *paths,
     }
 
     printf("- Extracted %d file(s) with safe permissions\n", extracted_files);
+    printf("- Copying content to user plugin directory (%s/plugins/%s)...\n",
+           paths->data_dir, prop.id);
     fflush(stdout);
 
     /* Atomically swap staging dir into <data_dir>/plugins/<id> with rollback backup */
@@ -1038,14 +1051,14 @@ int pabl_plugin_install_zip(const pabl_plugin_paths_t *paths,
         if (!paths->host_test_mode && geteuid() == 0) {
             (void)chown(cust_abs, 0, 0);
         }
-        printf("- Running non-interactive customize.sh (timeout=%ds)...\n",
-               prop.customize_timeout_sec);
+        printf("- Running installation script (%s, timeout=%ds)...\n",
+               PABL_PLUGIN_CUSTOMIZE_SH, prop.customize_timeout_sec);
         fflush(stdout);
 
         if (run_plugin_customize(paths, prop.id, final_dir, cust_abs,
                                  active_slot, byname_dir, device_key,
                                  prop.customize_timeout_sec, err, err_sz) != 0) {
-            printf("! customize.sh failed; rolling back plugin '%s'...\n", prop.id);
+            printf("! Installation script failed; rolling back plugin '%s'...\n", prop.id);
             fflush(stdout);
             (void)pz_rm_rf(final_dir);
             if (had_prev) {
@@ -1053,7 +1066,7 @@ int pabl_plugin_install_zip(const pabl_plugin_paths_t *paths,
             }
             return -1;
         }
-        printf("- customize.sh completed successfully\n");
+        printf("- Installation script completed successfully\n");
         fflush(stdout);
     }
 

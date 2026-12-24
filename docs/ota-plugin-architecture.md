@@ -117,7 +117,7 @@ managed_partitions=init_boot
 
 ## 插件 ZIP 打包与一键安装规范
 
-用户可通过 WebUI 插件卡片的统一安装入口（本机文件浏览 `.zip` 或系统文件选择器流式上传，上限 32 MiB）或 CLI 命令 `pabld plugins install <zip_path>` 一键安装插件包。安装流程为：`pabl-fb-ota-plugin.prop` 校验 → 安全解压与自动设权 → 非交互执行 `customize.sh` → 热重载守护进程。
+用户可通过 WebUI 插件卡片的统一安装入口（本机文件浏览 `.zip` 或系统文件选择器流式上传，上限 32 MiB）或 CLI 命令 `pabld plugins install <zip_path>` 一键安装插件包。安装流程按阶段实时输出英文进度日志（读取压缩包 → 校验 `pabl-fb-ota-plugin.prop` → 解压模块 → 复制内容到用户插件目录 → 非交互运行 `customize.sh` 并实时转发脚本输出 → 重载守护进程插件列表）；WebUI 优先通过 `ksu.spawn` 实时流式展示输出（若运行环境不支持 `ksu.spawn`，则自动回退至 `ksu.exec`）。
 
 - 目录结构兼容：支持扁平根目录布局（`pabl-fb-ota-plugin.prop` 直接在 ZIP 根目录）或单层公共文件夹布局（如 `<plugin_id>/pabl-fb-ota-plugin.prop`，安装器自动剥离该公共前缀）；拒绝路径穿越（`..`、绝对路径、反斜杠）、符号链接条目、加密包与超限压缩包（单包上限 32 MiB、解压总上限 48 MiB、文件数上限 256）。
 - `pabl-fb-ota-plugin.prop` 标志文件（必填，纯 `key=value`）：

@@ -24,6 +24,7 @@
   button:active { background: #ccc; }
   button:disabled { opacity: 0.5; cursor: not-allowed; }
   pre { background: #111; color: #0f0; padding: 8px; overflow-x: auto; font-size: 12px; margin: 6px 0 0 0; white-space: pre-wrap; word-break: break-all; }
+  #plugin_install_pre { max-height: 280px; overflow-y: auto; }
   .ok { color: #070; font-weight: bold; }
   .warn { color: #b50; font-weight: bold; }
   .err { color: #b00; font-weight: bold; }
@@ -810,6 +811,113 @@ async function runPabld(args) {
   return res.stdout;
 }
 
+function ksuSpawn(command, args, opts) {
+  opts = opts || {};
+  return new Promise(function(resolve, reject) {
+    if (typeof ksu === "undefined" || typeof ksu.spawn !== "function") {
+      reject(new Error("ksu.spawn unavailable"));
+      return;
+    }
+    var cb = "_pabl_sp_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+    var outLines = [];
+    var errLines = [];
+    var settled = false;
+    function cleanup() {
+      try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+    }
+    function finish(errno, fallbackErr) {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      var errText = errLines.join("\n");
+      if (!errText && fallbackErr) errText = String(fallbackErr);
+      resolve({
+        errno: (typeof errno === "number" && isFinite(errno)) ? errno : 1,
+        stdout: outLines.join("\n"),
+        stderr: errText
+      });
+    }
+    window[cb] = {
+      stdout: {
+        emit: function(ev, data) {
+          if (ev !== "data" || data === undefined || data === null) return;
+          var s = String(data).replace(/\r\n/g, "\n").replace(/\n$/, "");
+          outLines.push(s);
+          if (typeof opts.onStdout === "function") opts.onStdout(s);
+        }
+      },
+      stderr: {
+        emit: function(ev, data) {
+          if (ev !== "data" || data === undefined || data === null) return;
+          var s = String(data).replace(/\r\n/g, "\n").replace(/\n$/, "");
+          errLines.push(s);
+          if (typeof opts.onStderr === "function") opts.onStderr(s);
+        }
+      },
+      emit: function(ev, data) {
+        if (ev === "exit") {
+          finish(Number(data), "");
+        } else if (ev === "error") {
+          var msg = (data && typeof data === "object")
+            ? (data.message || String(data))
+            : String(data || "");
+          var code = (data && typeof data === "object" && typeof data.exitCode === "number" && data.exitCode !== 0)
+            ? data.exitCode
+            : 1;
+          finish(code, msg);
+        }
+      }
+    };
+    try {
+      ksu.spawn(command, JSON.stringify(args || []), JSON.stringify(opts.spawnOptions || {}), cb);
+    } catch (e) {
+      if (!settled) {
+        settled = true;
+        cleanup();
+        reject(e);
+      }
+    }
+  });
+}
+
+async function runPabldStream(args, onStdout) {
+  var cmd = "[ -x " + shQuote(PABLD_BIN) + " ] && BIN=" + shQuote(PABLD_BIN) + " || BIN=/dev/pabl_ota/pabld; exec \"$BIN\" " + args;
+  var res = null;
+  var streamed = false;
+  if (typeof ksu !== "undefined" && typeof ksu.spawn === "function") {
+    try {
+      res = await ksuSpawn("sh", ["-c", cmd], {
+        onStdout: function(line) {
+          if (typeof onStdout === "function") onStdout(line);
+        }
+      });
+      streamed = true;
+    } catch (_) {
+      res = null;
+    }
+  }
+  if (!res) {
+    res = await ksuExec(cmd);
+    if (res.stdout && res.stdout.trim() && typeof onStdout === "function") {
+      onStdout(res.stdout.trim());
+    }
+  }
+  if (res.errno !== 0) {
+    var errMsg = (res.stderr || "").trim();
+    if (!errMsg) {
+      var outTrim = (res.stdout || "").trim();
+      if (streamed || (outTrim && typeof onStdout === "function")) {
+        var parts = outTrim ? outTrim.split("\n") : [];
+        errMsg = parts.length ? parts[parts.length - 1] : t("err.exitCode", { code: res.errno });
+      } else {
+        errMsg = outTrim || t("err.exitCode", { code: res.errno });
+      }
+    }
+    throw new Error(errMsg);
+  }
+  return res.stdout;
+}
+
 function fmtTime(ts) {
   if (!ts) return t("val.never");
   try { return new Date(ts * 1000).toLocaleString(); } catch (e) { return String(ts); }
@@ -1362,13 +1470,17 @@ async function removeUserPlugin(id, isOverride) {
 
 function setPluginInstallLog(msg) {
   var pre = document.getElementById("plugin_install_pre");
-  if (pre) pre.textContent = String(msg || "");
+  if (!pre) return;
+  pre.textContent = String(msg || "");
+  pre.scrollTop = pre.scrollHeight;
 }
 
 function appendPluginInstallLog(msg) {
   var pre = document.getElementById("plugin_install_pre");
   if (!pre) return;
-  pre.textContent = (pre.textContent ? (pre.textContent + "\n") : "") + String(msg || "");
+  var text = String(msg === undefined || msg === null ? "" : msg).replace(/\r\n/g, "\n").replace(/\n$/, "");
+  pre.textContent = (pre.textContent ? (pre.textContent + "\n") : "") + text;
+  pre.scrollTop = pre.scrollHeight;
 }
 
 function setPluginInstallBusy(busy) {
@@ -1401,8 +1513,7 @@ async function installPluginZipUnified() {
     setPluginInstallLog(t("plugins.logInstalling", { path: directPath }));
     setMsgKey("plugins.msgInstalling", null, "warn");
     try {
-      var out = await runPabld("plugins install " + shQuote(directPath));
-      appendPluginInstallLog(out.trim());
+      await runPabldStream("plugins install " + shQuote(directPath), appendPluginInstallLog);
       await loadConfig();
       if (gStatusState === "loaded") await refreshStatus();
       setMsgKey("plugins.msgInstallOk", null, "ok");
@@ -1427,8 +1538,7 @@ async function installPluginZipUnified() {
   try {
     await stageBlobToPabld(file, "plugin", maxBytes, null, appendPluginInstallLog);
     appendPluginInstallLog(t("plugins.logInstalling", { path: file.name }));
-    var out2 = await runPabld("plugins install " + shQuote(PLUGIN_STAGE_ZIP));
-    appendPluginInstallLog(out2.trim());
+    await runPabldStream("plugins install " + shQuote(PLUGIN_STAGE_ZIP), appendPluginInstallLog);
     try { await runPabld("stage-b64 --target plugin --abort"); } catch (_) {}
     await loadConfig();
     if (gStatusState === "loaded") await refreshStatus();

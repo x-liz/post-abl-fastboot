@@ -1184,7 +1184,41 @@ with tempfile.TemporaryDirectory() as ptd:
     })
     r_inst1 = subprocess.run([pabld_host, "plugins", "install", wrapped_zip, "--no-reload"],
                              env=base_env, capture_output=True, text=True, check=True)
-    assert "bootstrap_ok_v1" in r_inst1.stdout and "OK: installed plugin 'zip_demo'" in r_inst1.stdout, r_inst1.stdout
+    for stage_tok in (
+        "Reading plugin archive",
+        "Decompressing module",
+        "Copying content to user plugin directory",
+        "Running installation script",
+        "bootstrap_ok_v1",
+        "Installation script completed successfully",
+        "OK: installed plugin 'zip_demo'",
+    ):
+        assert stage_tok in r_inst1.stdout, f"Missing '{stage_tok}' in install output:\n{r_inst1.stdout}"
+    # Verify real-time incremental stdout streaming (tick 1 arrives before customize.sh finishes)
+    stream_zip = os.path.join(ptd, "zip_stream.zip")
+    make_zip(stream_zip, {
+        "pabl-fb-ota-plugin.prop": "id=zip_stream\napi_version=1\nversion=1.0.0\n",
+        "plugin.conf": "api_version=1\nversion=1.0.0\nevents=boot_completed\n",
+        "hook.sh": "#!/system/bin/sh\nexit 0\n",
+        "customize.sh": "#!/system/bin/sh\necho stream_tick_1\nsleep 0.4\necho stream_tick_2\nexit 0\n",
+    })
+    sp = subprocess.Popen(
+        [pabld_host, "plugins", "install", stream_zip, "--no-reload"],
+        env=base_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, bufsize=1,
+    )
+    seen_tick1_while_running = False
+    stream_lines = []
+    for sline in sp.stdout:
+        stream_lines.append(sline.strip())
+        if "stream_tick_1" in sline and sp.poll() is None:
+            seen_tick1_while_running = True
+    sp_rc = sp.wait(timeout=10)
+    sp_err = sp.stderr.read()
+    assert sp_rc == 0, (sp_rc, stream_lines, sp_err)
+    assert seen_tick1_while_running, f"Expected stream_tick_1 before process exit; got: {stream_lines}"
+    assert any("stream_tick_2" in l for l in stream_lines), stream_lines
+    subprocess.run([pabld_host, "plugins", "remove", "zip_stream", "--purge-data", "--no-reload"],
+                   env=base_env, check=True, capture_output=True)
     zd_dir = os.path.join(data_d, "plugins", "zip_demo")
     assert (os.stat(os.path.join(zd_dir, "customize.sh")).st_mode & 0o777) == 0o755
     assert (os.stat(os.path.join(zd_dir, "hook.sh")).st_mode & 0o777) == 0o755
@@ -1263,7 +1297,7 @@ assert set(en.keys()) == set(zh.keys()), (
 html = open(os.path.join(webroot, "index.html"), encoding="utf-8").read()
 for removed_tok in ("writeManualHint", "dismissHint", "clearHint", "m_code", "m_name", "resolve-local-file"):
     assert removed_tok not in html, f"Removed token still present in index.html: {removed_tok}"
-for required_tok in ("fetch-url", "extractGithubProxyPrefix"):
+for required_tok in ("fetch-url", "extractGithubProxyPrefix", "ksuSpawn", "runPabldStream"):
     assert required_tok in html, f"Required token missing in index.html: {required_tok}"
 
 used_keys = set(re.findall(r'data-i18n(?:-[a-z-]+)?="([^"]+)"', html))
