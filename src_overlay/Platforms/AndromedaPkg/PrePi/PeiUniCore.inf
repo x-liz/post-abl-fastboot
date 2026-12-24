@@ -104,6 +104,9 @@
   gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogGuard
   gAndromedaPkgTokenSpaceGuid.PcdBootHwWdogTimeoutMs
   gAndromedaPkgTokenSpaceGuid.PcdPablEarlyVerboseScreenLog
+  gAndromedaPkgTokenSpaceGuid.PcdPablEarlyTraceFrameBufferBase
+  gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferWidth
+  gAndromedaPkgTokenSpaceGuid.PcdMipiFrameBufferHeight
 
 [Pcd]
   gArmTokenSpaceGuid.PcdSystemMemoryBase

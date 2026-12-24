@@ -31,7 +31,7 @@ PABL 将活动 `UEFI FD` 放在原厂 DXE 堆结束后的 `0xC7CC0000..0xC80BFFF
 
 设备档案绑定 `OemPlatformLibXiaomi.inf` 以复用小米快捷键与厂商启动逻辑。库内 HyperOS 4 的 `InjectMiProductMountEntries` 改写路径会在运行时先匹配特征字符串；已检查当前 MIUI 14 的 `init_boot` ramdisk 不含该标记，因此该改写不会生效。
 
-fuxi 原厂 `vbmeta` 与 `vbmeta_system` 使用同一把 520 字节 OEM 公钥，SHA-256 为 `c5d3c71bc70d58e3e0409ca9d9b34c0dbac1d2f09a5de948a4b8f090f1926965`；原厂 AVB 属性记录 `boot.os_version=13` 与 `boot.security_patch=2023-08-01`。NO_AVB 的 KeyMint 兜底值已按该固件单独配置为 `0x34000` / `0x978`，避免在元数据缺失时误用较新机型的 Android 15 基线。原厂 boot 头中的 `os_version` 为 0，因此实际运行必须优先采用 AVB 属性，并对启动日志中的 `PkSrc`、`PkSha256`、`RotSha256`、`OsVer` 与 `SPL` 进行核对。该兼容路径会把属性与 KeyMint 呈现为 `GREEN/LOCKED`，但并不会改变真实 Bootloader 解锁状态，也不能据此保证 Google Play Integrity 的 Device/Strong 判定。
+fuxi 原厂 `vbmeta` 与 `vbmeta_system` 使用同一把 520 字节 OEM 公钥，SHA-256 为 `c5d3c71bc70d58e3e0409ca9d9b34c0dbac1d2f09a5de948a4b8f090f1926965`；原厂 AVB 属性记录 `boot.os_version=13` 与 `boot.security_patch=2023-08-01`。NO_AVB 的 KeyMint 兜底值已按该固件单独配置为 `0x34000` / `0x978`，避免在元数据缺失时误用较新机型的 Android 15 基线。原厂 boot 头中的 `os_version` 为 0，因此实际运行必须优先采用 AVB 属性，并对启动日志中的 `PkSrc`、`PkSha256`、`RotSha256`、`OsVer` 与 `SPL` 进行核对。该兼容路径不只改写 `ro.boot.*`，还会向 KeyMint、SPU 与 VerifyBoot 注入 `GREEN/LOCKED`、OEM Root of Trust、VBH、FRS 和启动里程碑；在硬件 keybox 有效且未被吊销、证明扩展及 OS/SPL 等字段全部一致时，可为 Play Integrity 的 Device/Strong 判定提供一致的硬件证明上下文。若误用占位 Root of Trust、旧补丁级别或出现 VBH/FRS 不一致，则可能仍只有 Basic 通过。
 
 fuxi 原厂 FV 没有独立 DSDT；当前构建沿用 Kailua 上游的通用 DSDT 占位文件，ACPI 表尚未作为当前手机的硬件验证项。
 

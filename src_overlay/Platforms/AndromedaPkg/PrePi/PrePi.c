@@ -47,6 +47,7 @@ UINT64  mSystemMemoryEnd = FixedPcdGet64 (PcdSystemMemoryBase) +
 extern VOID _ModuleEntryPoint(VOID);
 VOID PeiContinueBoot(VOID* ARGS);
 VOID* PeiServiceTablePtr = NULL;
+VOID PablEarlyTrace(IN UINTN Stage);
 ////////////////////////////////////////////
 EFI_STATUS
 GetPlatformPpi (
@@ -106,6 +107,8 @@ PrePiMain (
   ARM_MEMORY_REGION_DESCRIPTOR_EX UefiStack;
   ARM_MEMORY_REGION_DESCRIPTOR_EX UefiFd;
 
+  PablEarlyTrace(38);
+
   Status = LocateMemoryMapAreaByName("DXE Heap", &DxeHeap);
   ASSERT_EFI_ERROR (Status);
 
@@ -114,6 +117,7 @@ PrePiMain (
 
   Status = LocateMemoryMapAreaByName("UEFI FD", &UefiFd);
   ASSERT_EFI_ERROR (Status);
+  PablEarlyTrace(39);
 
   // Declare UEFI region
   MemoryBase     = FixedPcdGet32(PcdSystemMemoryBase);
@@ -133,14 +137,17 @@ PrePiMain (
 
   // Initialize the architecture specific bits
   ArchInitialize ();
+  PablEarlyTrace(40);
 
   // Initialize the Serial Port
   SerialPortInitialize ();
+  PablEarlyTrace(41);
 #if defined(USE_SCREEN_FOR_SERIAL_OUTPUT) && (USE_SCREEN_FOR_SERIAL_OUTPUT == 1)
   if (!FixedPcdGetBool (PcdPablEarlyVerboseScreenLog)) {
     FbConInitSilentBoot ();
   }
 #endif
+  PablEarlyTrace(42);
   CharCount = AsciiSPrint (
                 Buffer,
                 sizeof (Buffer),
@@ -151,6 +158,7 @@ PrePiMain (
                 );
 
   SerialPortWrite ((UINT8 *)Buffer, CharCount);
+  PablEarlyTrace(43);
 
   CharCount = AsciiSPrint (
                 Buffer,
@@ -159,6 +167,7 @@ PrePiMain (
                 AblFdtAddr
                 );
   SerialPortWrite ((UINT8 *)Buffer, CharCount);
+  PablEarlyTrace(44);
 
   if (FixedPcdGetBool (PcdBootHwWdogGuard)) {
     UINT32 WdogMs = FixedPcdGet32 (PcdBootHwWdogTimeoutMs);
@@ -180,7 +189,9 @@ PrePiMain (
 
   // Initialize the Debug Agent for Source Level Debugging
   InitializeDebugAgent (DEBUG_AGENT_INIT_POSTMEM_SEC, NULL, NULL);
+  PablEarlyTrace(45);
   SaveAndSetDebugTimerInterrupt (TRUE);
+  PablEarlyTrace(46);
 
   // Declare the PI/UEFI memory region
   HobList = HobConstructor (
@@ -190,23 +201,31 @@ PrePiMain (
               (VOID *)StacksBase // The top of the UEFI Memory is reserved for the stacks
               );
   PrePeiSetHobList (HobList);
+  PablEarlyTrace(47);
 
   // Initialize MMU and Memory HOBs (Resource Descriptor HOBs)
+  PablEarlyTrace(48);
   if (FixedPcdGetBool (PcdPablEarlyVerboseScreenLog)) {
     DEBUG ((EFI_D_INFO, "PrePi: enter MemoryPeim (base=0x%lx size=0x%lx)\n", (UINT64)UefiMemoryBase, (UINT64)UefiMemorySize));
   }
   Status = MemoryPeim (UefiMemoryBase, UefiMemorySize);
   ASSERT_EFI_ERROR (Status);
+  if (!EFI_ERROR (Status)) {
+    PablEarlyTrace(59);
+  }
   if (FixedPcdGetBool (PcdPablEarlyVerboseScreenLog)) {
     DEBUG ((EFI_D_INFO, "PrePi: MemoryPeim OK\n"));
   }
 
   BuildGuidDataHob (&gPablAblFdtHobGuid, &AblFdtAddr, sizeof (AblFdtAddr));
+  PablEarlyTrace(60);
 
   BuildStackHob (StacksBase, StacksSize);
+  PablEarlyTrace(61);
 
   // TODO: Call CpuPei as a library
   BuildCpuHob (ArmGetPhysicalAddressBits (), PcdGet8 (PcdPrePiCpuIoSize));
+  PablEarlyTrace(62);
 
   if (ArmIsMpCore ()) {
     // Only MP Core platform need to produce gArmMpCoreInfoPpiGuid
@@ -223,6 +242,7 @@ PrePiMain (
       BuildGuidDataHob (&gArmMpCoreInfoGuid, ArmCoreInfoTable, sizeof (ARM_CORE_INFO) * ArmCoreCount);
     }
   }
+  PablEarlyTrace(63);
 
   // Store timer value logged at the beginning of firmware image execution
   Performance.ResetEnd = GetTimeInNanoSecond (StartTimeStamp);
@@ -232,13 +252,18 @@ PrePiMain (
 
   // Set the Boot Mode
   SetBootMode (ArmPlatformGetBootMode ());
+  PablEarlyTrace(64);
 
   // Initialize Platform HOBs (CpuHob and FvHob)
+  PablEarlyTrace(65);
   if (FixedPcdGetBool (PcdPablEarlyVerboseScreenLog)) {
     DEBUG ((EFI_D_INFO, "PrePi: enter PlatformPeim\n"));
   }
   Status = PlatformPeim ();
   ASSERT_EFI_ERROR (Status);
+  if (!EFI_ERROR (Status)) {
+    PablEarlyTrace(66);
+  }
   if (FixedPcdGetBool (PcdPablEarlyVerboseScreenLog)) {
     DEBUG ((EFI_D_INFO, "PrePi: PlatformPeim OK\n"));
   }
@@ -253,12 +278,14 @@ PrePiMain (
 
   BuildGuidDataHob(
       &gMmMemoryProtectionSettingsGuid, &MmSettings, sizeof(MmSettings));
+  PablEarlyTrace(67);
 
   // Now, the HOB List has been initialized, we can register performance information
   PERF_START (NULL, "PEI", NULL, StartTimeStamp);
 
   // SEC phase needs to run library constructors by hand.
   ProcessLibraryConstructorList ();
+  PablEarlyTrace(68);
 /////////////////////////////////////////////
 // Patch: call lk scheduler related function.
 //
@@ -271,6 +298,7 @@ PrePiMain (
     PeiServiceTablePtr = (VOID *)ArmReadTpidrurw();
     StartUpScheduler(PeiContinueBoot, &_ModuleEntryPoint);
   }
+  PablEarlyTrace(69);
 
   PeiContinueBoot(NULL);
 }
@@ -280,16 +308,24 @@ PeiContinueBoot(VOID* ARGS)
 {
   EFI_STATUS Status;
 
+  PablEarlyTrace(70);
+
   // Restore Service Table if needed
   if (PeiServiceTablePtr != NULL)
     ArmWriteTpidrurw((UINTN)PeiServiceTablePtr);
+  PablEarlyTrace(71);
 //
 /////////////////////////////////////////////
   // Assume the FV that contains the SEC (our code) also contains a compressed FV.
+  PablEarlyTrace(72);
   Status = DecompressFirstFv ();
   ASSERT_EFI_ERROR (Status);
+  if (!EFI_ERROR (Status)) {
+    PablEarlyTrace(73);
+  }
 
   // Load the DXE Core and transfer control to it
+  PablEarlyTrace(74);
   Status = LoadDxeCoreFromFv (NULL, 0);
   ASSERT_EFI_ERROR (Status);
 }
@@ -304,8 +340,11 @@ CEntryPoint (
   EFI_STATUS Status;
   ARM_MEMORY_REGION_DESCRIPTOR_EX UefiFd;
 
+  PablEarlyTrace(19);
+
   // Initialize the platform specific controllers
   ArmPlatformInitialize (0);
+  PablEarlyTrace(31);
 
   if (PerformanceMeasurementEnabled ()) {
     // Initialize the Timer Library to setup the Timer HW controller
@@ -315,13 +354,17 @@ CEntryPoint (
   } else {
     StartTimeStamp = 0;
   }
+  PablEarlyTrace(32);
 
   // Data Cache enabled on Primary core when MMU is enabled.
   ArmDisableDataCache ();
+  PablEarlyTrace(33);
   // Invalidate instruction cache
   ArmInvalidateInstructionCache ();
+  PablEarlyTrace(34);
   // Enable Instruction Caches on all cores.
   ArmEnableInstructionCache ();
+  PablEarlyTrace(35);
 
   // Define the Global Variable region when we are not running in XIP
   if (!IS_XIP ()) {
@@ -330,6 +373,7 @@ CEntryPoint (
       ArmCallSEV ();
     }
   }
+  PablEarlyTrace(36);
 
   Status = LocateMemoryMapAreaByName("UEFI FD", &UefiFd);
   ASSERT_EFI_ERROR (Status);
@@ -338,6 +382,7 @@ CEntryPoint (
     (VOID *)UefiFd.Address,
     UefiFd.Length
     );
+  PablEarlyTrace(37);
 
   // Goto primary Main.
   PrePiMain (StartTimeStamp, AblFdtAddr);

@@ -68,7 +68,7 @@
 1. 失去只读系统分区的 dm-verity 完整性保护：一阶段内存 CPIO 移除了 `system`、`system_ext`、`product`、`vendor`、`vendor_dlkm`、`system_dlkm`、`odm` 的 `avb` 参数，二阶段通过绑定覆写的 `/vendor/etc/fstab.qcom` 剥离了 `/dataext` 的 `avb=vbmeta`，因此系统启动期间不再验证这些分区的块级完整性。
 2. 依赖 `init_boot` 二进制字符串特征与特定挂载体：`PatchFirstStageInitExecv()` 需要在一阶段 `init`（或 `ksu-lkm` 模式下的 `init.real`）内匹配 `"/system/bin/init\0"` 以串接 Stage 2；若使用高度定制且不含该路径字面量的一阶段 `init`，则会自动退化为仅覆盖一阶段 `fstab`。此外 Stage 1/2 借用 `/data` 挂载临时 `tmpfs` 与只读 `erofs` 后备文件（挂载成功后对上层不可见，但 `loop29` 的 `backing_file` 内核属性仍会触发一次无害的 `vold` `getattr` SELinux 审计日志）。
 3. 保护虚拟机（pVM / AVF）在 Post-ABL 阶段不可用：原厂前期 UEFI/ABL 在移交控制权之前已推进 Gunyah Resource Manager 里程碑，Post-ABL EDK2 阶段不再注册 `RmVmProtocol`，且当前分区布局无 `pvmfw` 分区。
-4. 硬件密钥证明（Key Attestation）仍反映底层硬件熔丝与早期引导链：尽管用户空间只读属性与 TEE KeyMint 已统一为 `green` / `locked` 且摘要一致，但依赖服务端校验原厂签名链或硬件锁态熔丝的高级别远程证明仍受设备实际解锁硬件状态约束。
+4. 硬件密钥证明要求整套上下文一致：该路径通过改写 TEE KeyMint、SPU 与 VerifyBoot 看到的 Root of Trust、BootState、VBH 和 FRS，使硬件证明不再只受用户空间 `ro.boot.*` 影响；但要通过 Device/Strong，仍必须同时满足有效且未被吊销的硬件 keybox、正确的 OEM 公钥与 RoT 摘要、与当前固件匹配的 OS/SPL、一致的 Attestation Application ID 及挑战响应。任一字段漂移都可能表现为属性为 `green/locked`、证明却只拿到 Basic。
 5. 早期旧版固件迁移仍需一次性重建加密数据：当前固件的 `vbmeta_system` OEM 公钥固定化与 FRS（`KEYMINT_GENERATE_FRS_AND_UDS` / `0x219`）对齐已打通原厂 `GREEN/Locked/AVB2` 与 `PABL-FB` 之间的双向保数据切换——在同系统版本与安全补丁级别的槽位上，无论是原厂系统直接刷入 `PABL-FB`，还是在 `PABL-FB` 下还原原厂 GPT4 + `boot` + `init_boot` 回到原厂 `AVB2`，均可直接解密既有 `/data` 而无需格式化 `userdata` 或 `metadata`。仅当现有 `/data` 是在 GKI 内核公钥、旧占位密钥或未启用 `KEYMINT_GENERATE_FRS_AND_UDS` 的旧版 `PABL-FB` 下首次初始化封装时，才需要清空重建一次 `metadata` 与 `userdata` 以迁入原厂兼容的密钥上下文；另外还原原厂 GPT4 时需注意当前活动槽位与目标槽位的 `osVersion` / `osPatchLevel` 补丁级别，避免切到较低补丁级别的槽位导致 KeyMint `check_patchlevels` 返回 `-38` 拒绝解封。
 
 ## OEM RoT 一致性验证方法
