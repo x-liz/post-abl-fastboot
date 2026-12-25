@@ -36,7 +36,7 @@ fuxi 原厂 `vbmeta` 与 `vbmeta_system` 使用同一把 520 字节 OEM 公钥�
 fuxi 原厂 FV 没有独立 DSDT；当前构建沿用 Kailua 上游的通用 DSDT 占位文件，ACPI 表尚未作为当前手机的硬件验证项。
 
 - `ClockDxe.efi`：`@0x0C52C -> 1f2003d5`，跳过 Post-ABL 时钟依赖关闭路径。
-- `SPMIDxe.efi`：`@0x02EAC -> 00008052c0035fd6`，跳过 Post-ABL SPMI 通道二次初始化，保留原厂 ABL 建立的 PMIC arb 状态。
+- `SPMIDxe.efi`：`@0x02BA0 -> 00008052c0035fd6`、`@0x02EAC -> 00008052c0035fd6`，保留 SPMI 读取但拦截 Post-ABL 字节写路径，并跳过通道二次初始化。
 - `QcomWDogDxe.efi`：`@0x02378 -> 00008052c0035fd6`。
 - `UFSDxe.efi`：`@0x094F4 -> 210080d225050094`、`@0x09DB0 -> 00008052c0035fd6`。
 - `UsbConfigDxe.efi`：`@0x017A4 -> 21008052`、`@0x03F64 -> 960000141f2003d5`、`@0x0536C -> 0d0000141f2003d5`。
