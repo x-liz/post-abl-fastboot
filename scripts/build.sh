@@ -83,21 +83,50 @@ EXPORT_PATCH="${EXPORT_PATCH:-1}"
 mkdir -p "${WORK_DIR}/.nuget/packages" "${OUT_DIR}" "${COMMON_OUT}" "${IMAGES_OUT}" "${INTERMEDIATES_OUT}"
 export TMPDIR="${TMPDIR:-/tmp}"
 export NUGET_PACKAGES="${WORK_DIR}/.nuget/packages"
-export CLANG_BIN="${CLANG_BIN:-/usr/lib/llvm-14/bin/}"
+REAL_CLANG_BIN="${CLANG_BIN:-/usr/lib/llvm-14/bin/}"
+export CLANG_BIN="${REAL_CLANG_BIN}"
 export CLANGPDB_BIN="${CLANGPDB_BIN:-${CLANG_BIN}}"
 export PATH="${CLANG_BIN%/}:${WORK_DIR}/bin:${PATH}"
 
 for tool in clang lld-link llvm-objcopy; do
-    if [ ! -x "${CLANG_BIN%/}/${tool}" ]; then
-        echo "ERROR: Required LLVM tool missing or not executable: ${CLANG_BIN%/}/${tool}" >&2
+    if [ ! -x "${REAL_CLANG_BIN%/}/${tool}" ]; then
+        echo "ERROR: Required LLVM tool missing or not executable: ${REAL_CLANG_BIN%/}/${tool}" >&2
         exit 1
     fi
 done
 echo "=== PABL-FB Build: ${BUILD_SOC}/${TARGET_DEVICE} (${CFG_PACKAGE}, ${BUILD_VARIANT}) ==="
-echo "Using LLVM toolchain: $("${CLANG_BIN%/}/clang" --version | head -n 1)"
+echo "Using LLVM toolchain: $("${REAL_CLANG_BIN%/}/clang" --version | head -n 1)"
 
 # shellcheck disable=SC1091
 source "${WORK_DIR}/venv/bin/activate"
+
+if [ "${ENABLE_CCACHE:-0}" -eq 1 ]; then
+    if command -v ccache >/dev/null 2>&1; then
+        CCACHE_BIN="$(command -v ccache)"
+        CCACHE_WRAPPER_DIR="${WORK_DIR}/ccache-toolchain"
+        export CCACHE_DIR="${CCACHE_DIR:-${WORK_DIR}/.ccache}"
+        export CCACHE_MAXSIZE="${CCACHE_MAXSIZE:-1G}"
+        export CCACHE_COMPILERCHECK="${CCACHE_COMPILERCHECK:-content}"
+        export CCACHE_BASEDIR="${CCACHE_BASEDIR:-${WORK_DIR}}"
+        mkdir -p "${CCACHE_DIR}" "${CCACHE_WRAPPER_DIR}"
+        for tool_path in "${REAL_CLANG_BIN%/}"/*; do
+            [ -e "${tool_path}" ] || continue
+            ln -sfn "${tool_path}" "${CCACHE_WRAPPER_DIR}/$(basename "${tool_path}")"
+        done
+        rm -f "${CCACHE_WRAPPER_DIR}/clang"
+        cat > "${CCACHE_WRAPPER_DIR}/clang" <<EOF
+#!/usr/bin/env bash
+exec "${CCACHE_BIN}" "${REAL_CLANG_BIN%/}/clang" "\$@"
+EOF
+        chmod +x "${CCACHE_WRAPPER_DIR}/clang"
+        export CLANG_BIN="${CCACHE_WRAPPER_DIR}/"
+        export CLANGPDB_BIN="${CCACHE_WRAPPER_DIR}/"
+        export PATH="${CCACHE_WRAPPER_DIR}:${PATH}"
+        echo "Using ccache: ${CCACHE_BIN} (dir=${CCACHE_DIR}, max=${CCACHE_MAXSIZE})"
+    else
+        echo "WARN: ENABLE_CCACHE=1 but ccache is not installed; using LLVM directly." >&2
+    fi
+fi
 
 retry_cmd() {
     local attempt=1
@@ -392,11 +421,11 @@ BOOTSHIM_SPEC_FILE="BootShim/.last_bootshim_spec"
 BOOTSHIM_BIN="BootShim/BootShim.bin"
 if [ "${CFG_BOOTSHIM_MODE}" = "custom_asm" ]; then
     mkdir -p "Build/${CFG_PACKAGE}"
-    "${CLANG_BIN%/}/clang" --target=aarch64-linux-gnu -c \
+    "${REAL_CLANG_BIN%/}/clang" --target=aarch64-linux-gnu -c \
         "${CFG_BOOTSHIM_SRC}" \
         -o "Build/${CFG_PACKAGE}/BootShim_custom.elf" \
         -DUEFI_BASE="${CFG_BOOTSHIM_BASE}" -DUEFI_SIZE="${CFG_BOOTSHIM_SIZE}"
-    "${CLANG_BIN%/}/llvm-objcopy" -O binary \
+    "${REAL_CLANG_BIN%/}/llvm-objcopy" -O binary \
         "Build/${CFG_PACKAGE}/BootShim_custom.elf" "Build/${CFG_PACKAGE}/BootShim_custom.bin"
     BOOTSHIM_BIN="Build/${CFG_PACKAGE}/BootShim_custom.bin"
 else

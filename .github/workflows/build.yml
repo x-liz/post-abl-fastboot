@@ -181,6 +181,7 @@ jobs:
             uuid-dev \
             nasm \
             acpica-tools \
+            ccache \
             rsync \
             curl \
             git \
@@ -196,6 +197,7 @@ jobs:
           test -f /usr/aarch64-linux-gnu/include/linux/loop.h
           test -f /usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf
           ldconfig -p | grep -q "libfreetype.so.6"
+          ccache --version | head -n 1
           python3.11 --version
 
       - name: Cache CLO ABL EDK2 baseline
@@ -203,6 +205,31 @@ jobs:
         with:
           path: ${{ env.WORK_DIR }}/clo_abl_edk2
           key: clo-abl-${{ env.CLO_ABL_TAG }}-${{ env.CLO_ABL_COMMIT }}
+
+      - name: Cache pinned mu_aloha upstream, submodules, and BaseTools
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/.git
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Binaries
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Common/MU
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Common/MU_OEM_SAMPLE
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Features/CONFIG
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Features/DFCI
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/MU_BASECORE
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Platforms/OpensslPkg/Library/OpensslLib/openssl
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Platforms/MbedTlsPkg/Library/MbedTlsLib/mbedtls
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Platforms/SurfaceDuoACPI
+            ${{ env.WORK_DIR }}/mu_aloha_platforms/Platforms/CranePkg
+          key: mu-aloha-upstream-${{ env.MU_ALOHA_COMMIT }}-v1
+
+      - name: Cache Python virtual environment
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK_DIR }}/venv
+          key: venv-ubuntu2404-py311-${{ hashFiles('scripts/requirements.lock.txt') }}-v1
+          restore-keys: |
+            venv-ubuntu2404-py311-
 
       - name: Cache NuGet binary and packages
         uses: actions/cache@v4
@@ -218,7 +245,17 @@ jobs:
           path: ~/.cache/pip
           key: pip-ubuntu2404-py311-${{ hashFiles('scripts/requirements.lock.txt') }}
 
+      - name: Cache C/C++ compiler results
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK_DIR }}/.ccache
+          key: ccache-ubuntu2404-llvm14-${{ matrix.target.slug }}-${{ github.sha }}
+          restore-keys: |
+            ccache-ubuntu2404-llvm14-${{ matrix.target.slug }}-
+
       - name: Setup pinned upstream repositories and Python venv
+        env:
+          RESTORE_MU_WORKTREE: "1"
         run: bash scripts/setup_wsl_env.sh
 
       - name: Clean build ${{ matrix.target.spec }} image
@@ -227,7 +264,16 @@ jobs:
           BUILD_MODULE: "0"
           GENERATE_UPDATE_JSON: "0"
           EXPORT_PATCH: "0"
+          ENABLE_CCACHE: "1"
+          CCACHE_DIR: ${{ env.WORK_DIR }}/.ccache
+          CCACHE_MAXSIZE: 1G
+          CCACHE_COMPILERCHECK: content
+          CCACHE_BASEDIR: ${{ env.WORK_DIR }}
         run: bash scripts/build.sh --device "${{ matrix.target.spec }}" --clean
+
+      - name: Report compiler cache statistics
+        if: always()
+        run: ccache -s || true
 
       - name: Verify rebuilt image (${{ matrix.target.spec }})
         run: python3 scripts/verify_rebuilt_images.py --device-spec "${{ matrix.target.spec }}"

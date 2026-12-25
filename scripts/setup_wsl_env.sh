@@ -7,6 +7,7 @@ WORK="${WORK_DIR:-$HOME/edkii_tb522_work}"
 export TMPDIR="${TMPDIR:-/tmp}"
 export NUGET_PACKAGES="${WORK}/.nuget/packages"
 mkdir -p "${WORK}" "${WORK}/bin" "${NUGET_PACKAGES}"
+git config --global --add safe.directory '*'
 
 PYTHON_BIN="${PYTHON_BIN:-python3.11}"
 MU_ALOHA_REPO="${MU_ALOHA_REPO:-https://github.com/Project-Aloha/mu_aloha_platforms.git}"
@@ -17,6 +18,7 @@ CLO_ABL_COMMIT="${CLO_ABL_COMMIT:-c63d5920b04d93c182adeb764d8befa796406ae6}"
 NUGET_VERSION="${NUGET_VERSION:-8.0.1}"
 NUGET_URL="${NUGET_URL:-https://dist.nuget.org/win-x86-commandline/v${NUGET_VERSION}/nuget.exe}"
 NUGET_SHA256="${NUGET_SHA256:-9d5477e6945035f9200391f20e42446590f8eab173a0fef5dd34c00e6f2e67b7}"
+RESTORE_MU_WORKTREE="${RESTORE_MU_WORKTREE:-0}"
 
 retry_cmd() {
   local attempt=1
@@ -95,6 +97,15 @@ if [ "${ACTUAL_MU_COMMIT}" != "${MU_ALOHA_COMMIT}" ]; then
 fi
 echo "Pinned mu_aloha_platforms at ${ACTUAL_MU_COMMIT}"
 
+if [ "${RESTORE_MU_WORKTREE}" = "1" ]; then
+  echo "Restoring clean mu_aloha_platforms working tree from cached Git objects..."
+  git -C "${WORK}/mu_aloha_platforms" reset --hard "${MU_ALOHA_COMMIT}"
+  git -C "${WORK}/mu_aloha_platforms" clean -fd \
+    -e /Build \
+    -e /BootShim/BootShim.bin \
+    -e /BootShim/.last_bootshim_spec
+fi
+
 if [ ! -d "${WORK}/clo_abl_edk2/QcomModulePkg" ] || \
    [ "$(git -C "${WORK}/clo_abl_edk2" rev-parse HEAD 2>/dev/null || true)" != "${CLO_ABL_COMMIT}" ]; then
   rm -rf "${WORK}/clo_abl_edk2"
@@ -110,7 +121,6 @@ fi
 echo "Pinned clo_abl_edk2 (${CLO_ABL_TAG}) at ${ACTUAL_CLO_COMMIT}"
 
 cd "${WORK}/mu_aloha_platforms"
-git config --global --add safe.directory '*'
 
 LOCK_FILE="${REPO_ROOT}/scripts/requirements.lock.txt"
 if [ -f "${LOCK_FILE}" ]; then

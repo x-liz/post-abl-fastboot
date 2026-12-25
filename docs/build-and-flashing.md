@@ -167,6 +167,8 @@ python scripts/gpt_tool.py patch broken_gpt_main4.bin --mode fix-crc -o fixed_gp
 
 ## 5. GitHub Actions 自动构建与 Draft Release
 
+工作流会缓存固定版本的上游 Git 对象、必需子模块与已编译 BaseTools、Python 虚拟环境、NuGet/pip 下载，以及内容寻址的 `ccache` 编译结果。每次构建仍使用 `--clean` 清空目标 `Build/`，避免复用陈旧目标文件；`ccache` 命中时直接复用未改动源码的编译对象，未命中时正常调用 LLVM-14。`ccache` 缓存键按设备与提交隔离，并通过前缀回退读取该设备最近一次提交的编译缓存，因此首次冷构建仍需完整编译，后续同机型小改动构建会明显缩短。
+
 仓库在 `.github/workflows/build.yml` 提供了基于 `ubuntu-24.04` 的多设备自动构建与模块打包工作流：
 
 - 工具链与版本锁定：显式安装 Ubuntu 24.04 官方源中的 LLVM-14（`clang-14`、`lld-14`、`llvm-14`）、Python 3.11，以及 `gen_pabl_i18n.py` 生成中文菜单点阵字库所需的 `fonts-droid-fallback` 和 `libfreetype6`；并通过 `setup_wsl_env.sh` 与 `build.sh` 锁定 `mu_aloha_platforms` 提交、`clo_abl_edk2` 标签与提交、NuGet CLI 版本及 SHA-256，以及 `scripts/requirements.lock.txt` 中的全部 Python 依赖。
