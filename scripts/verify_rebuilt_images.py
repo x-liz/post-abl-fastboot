@@ -1233,7 +1233,11 @@ def inspect_target_image(img_path: Path, cfg: dict) -> dict:
             )
             prev_idx = cur_idx
 
-    for drv_name, patches in (vcfg.get("dxe_binary_patches") or {}).items():
+    binary_checks = {}
+    for check_group in ("dxe_binary_patches", "stock_dxe_bytes"):
+        binary_checks.update(vcfg.get(check_group) or {})
+
+    for drv_name, patches in binary_checks.items():
         drv_dir = overlay_dir / "Binaries" / "QcomPkg" / "Drivers" / drv_name
         drv_inf = drv_dir / f"{drv_name}.inf"
         if not drv_inf.exists() and drv_dir.is_dir():
@@ -1252,7 +1256,7 @@ def inspect_target_image(img_path: Path, cfg: dict) -> dict:
             exp = bytes.fromhex(patch_hex)
             got = drv_pe[off : off + len(exp)]
             assert got == exp, (
-                f"{img_path.name}: {drv_name}.efi patch mismatch @ 0x{off:x}: "
+                f"{img_path.name}: {drv_name}.efi binary byte mismatch @ 0x{off:x}: "
                 f"got {got.hex()}, expected {patch_hex}"
             )
 

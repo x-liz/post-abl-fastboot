@@ -127,9 +127,11 @@
       "QcomChargerDxe": [
         ["0x0CE28", "e0031faa"],
         ["0x0CE30", "22038052"]
-      ],
+      ]
+    },
+    "stock_dxe_bytes": {
       "ButtonsDxe": [
-        ["0x03B80", "a8018052ecffff17"]
+        ["0x03B80", "48208052d5ffff17"]
       ]
     },
     "memory_map_checks": [

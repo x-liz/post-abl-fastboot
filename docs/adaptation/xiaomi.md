@@ -8,7 +8,7 @@
 
 - `sm8750/xiaomi-haotian`（Xiaomi 15 Pro / `haotian` / 内部代号 `O2`，SM8750 / `PakalaPkg`）：基于 HyperOS `OS3.0.3.0.WOBCNXM`（Android 16）提取固件构建并在 HyperOS 4（`OS4.0.5.0.XOBCN`）真机上完成实测验证。已通过 PABL-FB 启动、NO_AVB 内核引导（集成 `OemPlatformLibXiaomi` 厂商扩展）、FBE 用户数据解密，以及在保留用户数据的前提下自由切换有 PABL 与无 PABL 状态。具备 `1440x3200` LTPO CMD 模式屏幕适配、`HWFence Shmem` 内存隔离、8 个 Post-ABL DXE 二进制补丁（含 `EXFG` 只读 I2C 外置电量计支持）与 BootImg v4 输出。
 - `sm8750/xiaomi-dada`（Xiaomi 15 / `dada` / 内部代号 `O3`，SM8750 / `PakalaPkg`）：基于 HyperOS 4 `OS4.0.5.0.XOCCNXM`（Android 17）提取固件构建并通过编译与静态校验（待实机验证）。具备 `1200x2670` LTPO CMD 模式屏幕适配（`Panel_O3_*` 与 `sprconfig_o3_*`）、`HWFence Shmem` 内存隔离、针对 `OS4.0.5.0.XOCCNXM` 驱动重新定位的 8 个 Post-ABL DXE 补丁、`OemPlatformLibXiaomi`、`android_ota` `dada` 三洞预设与 BootImg v4 输出。
-- `sm8550/xiaomi-fuxi`（Xiaomi 13 / `fuxi` / `M3` / `2211133C`，SM8550 / `KailuaPkg`）：基于当前手机匹配的 `V14.0.32.0.TMCCNXM`（Android 13）固件与只读分区转储完成静态建档，尚未获准构建或真机验证。已整理 98 个原厂 PE、fuxi 专属 RawFiles、Kalama v2 DTB、8 GB 内存窗口与 8 个 Post-ABL DXE 补丁，并加入 `android_ota` 单洞 `vbmeta_a` 预设。
+- `sm8550/xiaomi-fuxi`（Xiaomi 13 / `fuxi` / `M3` / `2211133C`，SM8550 / `KailuaPkg`）：基于当前手机匹配的 `V14.0.32.0.TMCCNXM`（Android 13）固件与只读分区转储完成静态建档，尚未获准构建或真机验证。已整理 98 个原厂 PE、fuxi 专属 RawFiles、Kalama v2 DTB、8 GB 内存窗口与 7 个 Post-ABL DXE 补丁，并加入 `android_ota` 单洞 `vbmeta_a` 预设。
 - `sm8475/xiaomi-mayfly`（Xiaomi 12S / `mayfly` / 内部代号 `L3S`，SM8475 / Cape / `WaipioPkg`）：基于 `FACTORY-MAYFLY-22.06.22_12.0` 工厂固件提取构建并在 HyperOS `OS3.0.3.0.VLTCNXM` 真机上完成全功能实测验证（PABL-FB 菜单引导、Super 健康检查、PM8350B QBG 实时电池电压显示、非 NO_AVB RPMB 隐藏与拦截、以及 AVB2 透传尾随引导进入 Android 均已确认正常工作）。本机是项目首台非 NO_AVB 机型的参考实现（`PcdPablNoAvbSupported = FALSE`，通过补丁跳过 Post-ABL 下的 TZ/TA 加载并彻底关掉 RPMB 读写与信息展示），且无 `DATAEXT`、`init_boot`、`pvmfw`、`system_dlkm` 分区，用于引导无 AVB 签名的宽容内核及 DSU 测试。具备 `1080x2400` AMOLED CMD 模式屏幕适配、原生 `FontDxe`、可配置 `PcdPablSuperRequiredPartitions` 健康检查、无 `EXFG` / 免 `ProjectInfoDxe` 的原生只读 SPMI QBG 电量采样、8 个 Post-ABL DXE 二进制补丁与 BootImg v4 输出。
 
 ## Xiaomi 13（`sm8550/xiaomi-fuxi` / `M3`）专项说明
@@ -42,7 +42,7 @@ fuxi 原厂 FV 没有独立 DSDT；当前构建沿用 Kailua 上游的通用 DSD
 - `UsbConfigDxe.efi`：`@0x017A4 -> 21008052`、`@0x03F64 -> 960000141f2003d5`、`@0x0536C -> 0d0000141f2003d5`。
 - `PmicDxeLa.efi`：`@0x12514 -> 00008052c0035fd6`、`@0x03FFC -> 1f2003d5`、`@0x04004 -> 1f2003d5`。
 - `QcomChargerDxeLA.efi`：`@0x0CE28 -> e0031faa`、`@0x0CE30 -> 22038052`，跳过 `BATT_THERM` ADC 查询并固定返回 `25` °C。
-- `ButtonsDxe.efi`：`@0x03B80 -> a8018052ecffff17`，保留音量加与音量减组合进入 PABL-FB 的快捷键行为。
+- `ButtonsDxe.efi`：保留原厂二进制，不覆盖 `@0x03B80` 的 `mov w8, #0x102`；该值对应当前项目的电源键扫描码 `SCAN_SUSPEND`。套用其他机型的 `@0x03B80 -> a8018052ecffff17` 改写会导致音量键正常但短按电源键无响应，长按硬件复位路径不受影响。
 
 > **`QcomChargerDxeLA` 固定温度补丁会使 Post-ABL UEFI / Fastboot 阶段失去真实电池温度感知；严禁在高温、低温、散热不良或无人看管时长时间停留或充电。**
 
